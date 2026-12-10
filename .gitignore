@@ -155,3 +155,13 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Next.js / Vercel
+node_modules
+.next
+out
+.env*
+!.env.local.example
+.vercel
+*.tsbuildinfo
+next-env.d.ts

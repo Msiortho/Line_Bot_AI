@@ -1,7 +1,7 @@
 import { GoogleGenAI, FinishReason } from "@google/genai";
 
 // ---- Edit these for your hotel -------------------------------------------
-export const HOTEL_NAME = "[ชื่อโรงแรม]";
+export const HOTEL_NAME = "ซันไรซ่า ศรีราชา";
 export const DEFAULT_REPLY =
   "ขอบคุณที่สอบถามนะคะ 🙏 เรื่องนี้เจ้าหน้าที่ขอเช็กข้อมูลให้ก่อน แล้วจะรีบตอบกลับในแชทนี้โดยเร็วที่สุดค่ะ";
 // ---------------------------------------------------------------------------

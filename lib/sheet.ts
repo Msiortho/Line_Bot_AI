@@ -57,11 +57,14 @@ function cleanFaqCsv(raw: string): string {
   if (rows.length === 0) return "";
 
   const header = rows[0].map((h) => h.trim().toLowerCase());
-  const iCat = header.indexOf("category");
-  const iQ = header.indexOf("question");
-  const iA = header.indexOf("answer");
+  const find = (names: string[]) => header.findIndex((h) => names.includes(h));
+  const iCat = find(["category", "หมวด", "หมวดหมู่"]);
+  const iQ = find(["question", "คำถาม"]);
+  const iA = find(["answer", "คำตอบ"]);
   if (iQ === -1 || iA === -1) {
-    throw new Error(`Sheet is missing "question" or "answer" column (found: ${header.join(", ")})`);
+    throw new Error(
+      `Sheet needs a question column (question/คำถาม) and an answer column (answer/คำตอบ); found: ${header.join(", ")}`
+    );
   }
 
   const lines = ["category,question,answer"];

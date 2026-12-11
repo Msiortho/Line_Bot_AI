@@ -1,10 +1,12 @@
-import { HTTPFetchError, messagingApi, validateSignature, webhook } from "@line/bot-sdk";
+import { validateSignature, webhook } from "@line/bot-sdk";
+import { reply } from "@/lib/line";
 import { getFaqCsv } from "@/lib/sheet";
-import { askGemini, DEFAULT_REPLY } from "@/lib/gemini";
+import { askGemini, DEFAULT_REPLY, type Answer } from "@/lib/gemini";
+import { notifyStaff, replyInStaffGroup } from "@/lib/staff";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 10;
+export const maxDuration = 20;
 
 const REQUIRED_ENV = [
   "LINE_CHANNEL_ACCESS_TOKEN",
@@ -15,38 +17,23 @@ const REQUIRED_ENV = [
 
 const NON_TEXT_REPLY = "ขอบคุณค่ะ 😊 รบกวนพิมพ์คำถามเป็นข้อความได้เลยนะคะ";
 
-let lineClient: messagingApi.MessagingApiClient | null = null;
-function getLineClient(): messagingApi.MessagingApiClient {
-  if (!lineClient) {
-    lineClient = new messagingApi.MessagingApiClient({
-      channelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN!,
-    });
-  }
-  return lineClient;
-}
-
-async function reply(replyToken: string, text: string): Promise<void> {
-  try {
-    await getLineClient().replyMessage({ replyToken, messages: [{ type: "text", text }] });
-  } catch (err) {
-    if (err instanceof HTTPFetchError) {
-      console.error(JSON.stringify({ tag: "line-reply", status: err.status, body: err.body }));
-    } else {
-      console.error(JSON.stringify({ tag: "line-reply", error: err instanceof Error ? err.message : String(err) }));
-    }
-  }
-}
-
-async function answerText(text: string): Promise<string> {
+async function answerText(text: string): Promise<Answer> {
   const faq = await getFaqCsv();
-  if (!faq) return DEFAULT_REPLY;
+  if (!faq) return { text: DEFAULT_REPLY, handoff: true };
   return askGemini(faq, text);
 }
 
 async function handleEvent(event: webhook.Event): Promise<void> {
+  // Group and multi-person chats are for staff only: the bot never answers guests there.
+  if (event.source?.type === "group" || event.source?.type === "room") {
+    await replyInStaffGroup(event);
+    return;
+  }
+
   if (event.type !== "message") return;
   const { replyToken, message } = event as webhook.MessageEvent;
   if (!replyToken) return;
+  const userId = event.source?.type === "user" ? event.source.userId : undefined;
 
   if (message.type !== "text") {
     await reply(replyToken, NON_TEXT_REPLY);
@@ -55,7 +42,11 @@ async function handleEvent(event: webhook.Event): Promise<void> {
 
   const text = (message as webhook.TextMessageContent).text;
   console.log(JSON.stringify({ tag: "incoming", text: text.slice(0, 100) }));
-  await reply(replyToken, await answerText(text));
+  const answer = await answerText(text);
+  await Promise.all([
+    reply(replyToken, answer.text),
+    answer.handoff ? notifyStaff(userId, text) : Promise.resolve(),
+  ]);
 }
 
 export async function POST(req: Request): Promise<Response> {
